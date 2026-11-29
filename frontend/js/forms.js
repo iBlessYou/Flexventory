@@ -3,8 +3,42 @@ import {request, showError} from "./api.js";
 const form = document.querySelector("form[data-kind]");
 let readData;
 
+const schemaEditor = document.querySelector("[data-autosize]");
+if (schemaEditor) {
+  const resize = () => {
+    schemaEditor.style.height = "auto";
+    schemaEditor.style.height = `${schemaEditor.scrollHeight + 2}px`;
+  };
+  schemaEditor.addEventListener("input", resize);
+  window.addEventListener("resize", resize);
+  resize();
+}
+
+const picker = document.querySelector("[data-column-scope]");
+if (picker) {
+  const key = `flexventory.columns.${picker.dataset.columnScope}`;
+  const inputs = [...picker.querySelectorAll("input")];
+  const cells = document.querySelectorAll("[data-column]");
+  let visible = new Set();
+  try { visible = new Set(JSON.parse(localStorage.getItem(key) || "[]")); }
+  catch {}
+  const apply = () => {
+    for (const input of inputs) input.checked = visible.has(input.value);
+    for (const cell of cells) cell.hidden = !visible.has(cell.dataset.column);
+  };
+  picker.addEventListener("change", ({target}) => {
+    if (target.checked) visible.add(target.value);
+    else visible.delete(target.value);
+    apply();
+    try { localStorage.setItem(key, JSON.stringify([...visible])); }
+    catch {}
+  });
+  apply();
+}
+
 if (form?.dataset.kind === "record") {
   const schemas = JSON.parse(document.querySelector("#schemas").textContent);
+  const options = JSON.parse(document.querySelector("#reference-options").textContent);
   const fields = document.querySelector("#fields");
   const raw = document.querySelector("#record-json");
   const rawLabel = document.querySelector("#json-label");
@@ -13,17 +47,23 @@ if (form?.dataset.kind === "record") {
   let jsonMode = false;
   let readers = [];
 
-  function input(schema, value, required) {
+  function input(schema, value, required, target) {
     const label = document.createElement("label");
-    const control = document.createElement(schema.enum || schema.type === "boolean" ? "select" : "input");
+    const choices = target ? options[target] || [] : null;
+    const control = document.createElement(choices || schema.enum || schema.type === "boolean" ? "select" : "input");
     label.textContent = schema.title || "Значение";
     if (required) label.append(" *");
     if (control.tagName === "SELECT") {
       control.add(new Option("Выберите значение", ""));
-      for (const option of schema.enum || [true, false]) {
+      for (const [id, name] of choices || []) control.add(new Option(name, JSON.stringify(id)));
+      for (const option of choices ? [] : schema.enum || [true, false]) {
         control.add(new Option(typeof option === "boolean" ? option ? "Да" : "Нет" : String(option), JSON.stringify(option)));
       }
-      control.value = value === undefined ? "" : JSON.stringify(value);
+      const selected = JSON.stringify(value);
+      if (choices && value !== undefined && !choices.some(([id]) => id === value)) {
+        control.add(new Option("Текущая ссылка недоступна", selected));
+      }
+      control.value = selected ?? "";
     } else {
       control.type = ["integer", "number"].includes(schema.type) ? "number" : "text";
       if (control.type === "number") control.step = schema.type === "integer" ? "1" : "any";
@@ -40,7 +80,7 @@ if (form?.dataset.kind === "record") {
       hint.textContent = schema.description;
       label.append(hint);
     }
-    return {label, read: () => control.value === "" ? undefined : control.tagName === "SELECT" ? JSON.parse(control.value) : control.type === "number" ? Number(control.value) : control.value};
+    return {label, control, read: () => control.value === "" ? undefined : control.tagName === "SELECT" ? JSON.parse(control.value) : control.type === "number" ? Number(control.value) : control.value};
   }
 
   function simple(schema) {
@@ -63,6 +103,7 @@ if (form?.dataset.kind === "record") {
     toggle.textContent = "Редактировать JSON";
     raw.value = JSON.stringify(data, null, 2);
     if (!supported) return;
+    const controls = new Map();
     for (const [key, property] of Object.entries(properties)) {
       const required = (schema.required || []).includes(key);
       const value = Object.hasOwn(data, key) ? data[key] : property.default;
@@ -95,10 +136,38 @@ if (form?.dataset.kind === "record") {
         fields.append(group);
         readers.push([key, () => entries.length || required || value !== undefined ? entries.map(entry => entry.read()) : undefined]);
       } else {
-        const field = input({...property, title: property.title || key}, value, required);
+        const field = input({...property, title: property.title || key}, value, required, property["x-reference"]?.object_type_id);
         fields.append(field.label);
+        controls.set(key, field);
         readers.push([key, field.read]);
       }
+    }
+
+    for (const [key, property] of Object.entries(properties)) {
+      const reference = property["x-reference"];
+      const source = controls.get(key);
+      if (!source || !reference?.fallback) continue;
+
+      const filled = new Set();
+      const update = () => {
+        const selected = options[reference.object_type_id]?.find(([id]) => id === source.read());
+        const defaults = selected?.[2] || {};
+        for (const [local, remote] of Object.entries(reference.fallback)) {
+          const field = controls.get(local);
+          if (!field || (field.read() !== undefined && !filled.has(local))) continue;
+
+          const value = Object.hasOwn(defaults, remote) ? defaults[remote] : null;
+          field.control.value = value == null ? "" : field.control.tagName === "SELECT"
+            ? JSON.stringify(value) : String(value);
+          if (field.read() !== undefined) filled.add(local);
+          else filled.delete(local);
+        }
+      };
+      for (const local of Object.keys(reference.fallback)) {
+        controls.get(local)?.control.addEventListener("input", () => filled.delete(local));
+      }
+      source.control.addEventListener("change", update);
+      update();
     }
   }
 

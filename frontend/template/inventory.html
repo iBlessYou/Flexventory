@@ -1,8 +1,9 @@
 {% extends "base.html" %}
+{% from "record_value.html" import value as show_value %}
 {% block content %}
 <div class="layout">
   <aside class="panel sidebar">
-    <div class="section-heading"><h2>Типы сущностей</h2><a href="/types/new" aria-label="Создать тип">＋</a></div>
+    <div class="section-heading"><h2>Каталоги</h2><a href="/types/new" aria-label="Создать каталог">＋</a></div>
     <a class="tree-link {% if not selected %}active{% endif %}" href="/">Все записи</a>
     {% macro branch(parent_id) %}
       <ul class="tree">
@@ -16,19 +17,30 @@
       </ul>
     {% endmacro %}
     {{ branch(none) }}
-    {% if not types %}<p class="muted">Создайте первый тип и задайте схему его записей.</p>{% endif %}
+    {% if not types %}<p class="muted">Создайте первый каталог и задайте схему его записей.</p>{% endif %}
   </aside>
   <section>
-    <div class="page-heading"><div><p class="eyebrow">Инвентарь</p><h1>{{ selected.name if selected else 'Все записи' }}</h1></div>
-      <div class="actions">{% if selected %}<a class="button secondary" href="/types/{{ selected.id }}/edit">Настроить тип</a>{% endif %}
-      {% if types %}<a class="button" href="/records/new{% if selected %}?object_type_id={{ selected.id }}{% endif %}">Добавить запись</a>{% else %}<a class="button" href="/types/new">Создать тип</a>{% endif %}</div>
+    <div class="page-heading"><div>{% if selected %}<a class="eyebrow" href="/{% if parent %}?object_type_id={{ parent.id }}{% endif %}">{{ parent.name if parent else "Реестр" }}</a>{% endif %}<h1>{{ selected.name if selected else 'Все записи' }}</h1></div>
+      <div class="actions">
+      {% if columns %}<details class="column-picker" data-column-scope="{{ selected.id if selected else 'all' }}">
+        <summary>Столбцы</summary>
+        {% for key, title in columns.items() %}<label><input type="checkbox" value="{{ key }}"> {{ title }}</label>{% endfor %}
+      </details>{% endif %}
+      {% if selected %}<a class="button secondary" href="/types/{{ selected.id }}/edit">Настроить каталог</a>{% endif %}
+      {% if types %}<a class="button" href="/records/new{% if selected %}?object_type_id={{ selected.id }}{% endif %}">Добавить запись</a>{% else %}<a class="button" href="/types/new">Создать каталог</a>{% endif %}</div>
     </div>
     <div class="panel table-wrap">
-      {% if records %}
-      <table><thead><tr><th>Название</th><th>Тип сущности</th><th></th></tr></thead><tbody>
-      {% for record in records %}<tr><td><a href="/records/{{ record.id }}">{{ record.name }}</a></td><td>{% for type in types if type.id == record.object_type_id %}{{ type.name }}{% endfor %}</td><td><a href="/records/{{ record.id }}/edit">Редактировать</a></td></tr>{% endfor %}
+      {% if rows %}
+      <table><thead><tr><th>Название</th><th>Каталог</th>
+        {% for key, title in columns.items() %}<th data-column="{{ key }}" scope="col" hidden>{{ title }}</th>{% endfor %}
+      </tr></thead><tbody>
+      {% for record, catalog, cells in rows %}
+        <tr><td><a href="/records/{{ record.id }}">{{ record.name }}</a></td><td>{{ catalog.name }}</td>
+        {% for key in columns %}<td data-column="{{ key }}" hidden>{{ show_value(cells.get(key, (none, none, none))) }}</td>{% endfor %}
+        </tr>
+      {% endfor %}
       </tbody></table>
-      {% else %}<div class="empty"><h2>Записей пока нет</h2><p>Добавьте запись{% if selected %} в этот тип{% endif %}, чтобы заполнить инвентарь.</p></div>{% endif %}
+      {% else %}<div class="empty"><h2>Записей пока нет</h2><p>Добавьте запись{% if selected %} в этот каталог{% endif %}, чтобы заполнить инвентарь.</p></div>{% endif %}
     </div>
   </section>
 </div>

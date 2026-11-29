@@ -4,7 +4,7 @@ from fastapi import APIRouter, Response
 
 from app.schemas.object_types import ObjectTypeCreate, ObjectTypeResponse, ObjectTypeUpdate
 from app.services import object_types
-from app.storage.memory import list_object_types
+from app.storage.database import list_object_types
 
 router = APIRouter(prefix="/object-types", tags=["Object types"])
 

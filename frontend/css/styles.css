@@ -7,9 +7,8 @@ header { min-height: 76px; padding: 18px 32px; background: #142d3d; color: #fff;
 header a { color: #e8f4f7; }
 .brand { font-size: 24px; font-weight: 700; letter-spacing: -.7px; }
 nav { display: flex; gap: 24px; }
-.storage { margin-left: auto; font-size: 14px; color: #bdd1dc; }
+.swagger-link { margin-left: auto; }
 main { padding: 32px; max-width: 1600px; margin: auto; min-height: calc(100vh - 130px); }
-footer { padding: 12px 32px; color: #657584; font-size: 14px; }
 h1 { font-size: 30px; margin: 8px 0 24px; letter-spacing: -.6px; overflow-wrap: anywhere; }
 h2 { font-size: 18px; margin: 0; }
 p { line-height: 1.6; }
@@ -62,10 +61,17 @@ pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px
 [hidden] { display: none !important; }
 @media (max-width: 800px) {
   header { padding: 16px; gap: 20px; flex-wrap: wrap; }
-  .storage { display: none; }
   main { padding: 20px 16px; }
   .layout { grid-template-columns: 1fr; }
   .page-heading { align-items: start; flex-direction: column; }
   .form { padding: 20px; }
   .properties > div { grid-template-columns: 1fr; gap: 6px; }
 }
+
+.column-picker { position: relative; }
+.column-picker summary { margin: 0; }
+.column-picker[open] { padding: 0 8px 8px; border: 1px solid #dce4ea; border-radius: 7px; background: #fff; }
+.column-picker label { display: flex; align-items: center; padding: 4px 8px; }
+.column-picker input { width: auto; }
+[data-autosize] { overflow: hidden; }
+.value-source { display: block; }

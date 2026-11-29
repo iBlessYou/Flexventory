@@ -7,7 +7,7 @@ from fastapi import HTTPException
 
 from app.models.users import User
 from app.schemas.users import UserSignIn, UserCredentials, UserRole
-from app.storage.memory import find_user, get_user, save_user
+from app.storage.database import find_user, get_user, save_user
 
 
 def hash_password(password: str, salt: bytes) -> bytes:
