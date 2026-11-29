@@ -1,16 +1,17 @@
 from json import dumps
 
+from app.services.catalog_schemas import effective_schema
 from app.services.references import reference_rules, reference_uuid, target_catalog
 from app.storage import database
 
 
 def field_title(catalog, key):
-    field = catalog.instance_schema.get("properties", {}).get(key)
+    field = effective_schema(catalog).get("properties", {}).get(key)
     return field.get("title", key) if isinstance(field, dict) else key
 
 
 def linked_records(record, catalog, catalogs):
-    for key, _, rule in reference_rules(catalog.instance_schema):
+    for key, _, rule in reference_rules(effective_schema(catalog)):
         target_type = target_catalog(rule)
         target_id = reference_uuid(record.data.get(key))
         if target_type not in catalogs or target_id is None:
@@ -37,7 +38,7 @@ def inventory_columns(types, selected, records):
     catalogs = {catalog.id: catalog for catalog in types}
     columns = {}
     for catalog in ([selected] if selected else types):
-        for key in catalog.instance_schema.get("properties", {}):
+        for key in effective_schema(catalog).get("properties", {}):
             columns.setdefault(dumps([key]), field_title(catalog, key))
     rows = []
     for record in records:
@@ -55,7 +56,7 @@ def inventory_columns(types, selected, records):
 def reference_options(types, item):
     targets = {}
     for catalog in types:
-        for _, _, rule in reference_rules(catalog.instance_schema):
+        for _, _, rule in reference_rules(effective_schema(catalog)):
             target = target_catalog(rule)
             if target is not None:
                 fallback = rule.get("fallback", {})

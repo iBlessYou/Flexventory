@@ -6,10 +6,13 @@
   <form class="panel form" data-kind="type" data-id="{{ item.id if item else '' }}">
     <label>Название<input name="name" required maxlength="100" value="{{ item.name if item else '' }}"></label>
     <label>Родительский каталог<select name="parent_id"><option value="">Без родителя</option>{% for type in types if not item or type.id != item.id %}<option value="{{ type.id }}" {% if item and item.parent_id == type.id %}selected{% endif %}>{{ type.name }}</option>{% endfor %}</select></label>
+    <label class="inherit-schema"><input type="checkbox" name="inherit_parent_schema" {% if item and item.inherit_parent_schema %}checked{% endif %}> Использовать схему родителя</label>
     <label>Схема записей · JSON<textarea name="instance_schema" rows="6" data-autosize spellcheck="false" required>{{ (item.instance_schema if item else {'type': 'object', 'properties': {}, 'additionalProperties': false}) | tojson(indent=2) }}</textarea></label>
+    <p class="muted" id="inherited-schema-hint" hidden>Здесь показана действующая схема родителя. Собственная схема сохранена отдельно.</p>
     <p class="muted">JSON Schema draft 2020-12. Корневой type — object. Родитель определяет положение в дереве. Для ссылки используйте строковое поле с x-reference.object_type_id.</p>
     <div class="error" role="alert" hidden></div>
     <div class="actions"><button type="submit">Сохранить</button><a class="button secondary" href="/">Отмена</a>{% if item %}<button class="danger" type="button" data-delete="/api/v1/object-types/{{ item.id }}" data-redirect="/">Удалить каталог</button>{% endif %}</div>
   </form>
+  <script type="application/json" id="schemas">{{ schemas | tojson }}</script>
 </section>
 {% endblock %}

@@ -2,6 +2,7 @@ from uuid import UUID
 
 from fastapi import HTTPException
 
+from app.services.catalog_schemas import effective_schema
 from app.storage import database
 
 
@@ -56,7 +57,7 @@ def check_references(data, schema, status_code, record_id):
 def check_target_change(record):
     for catalog in database.list_object_types():
         fields = [
-            key for key, _, rule in reference_rules(catalog.instance_schema)
+            key for key, _, rule in reference_rules(effective_schema(catalog))
             if target_catalog(rule) == record.object_type_id
         ]
         if fields and any(

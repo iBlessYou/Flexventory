@@ -1,3 +1,4 @@
+from json import dumps
 from uuid import UUID, uuid4
 
 from fastapi import HTTPException
@@ -5,6 +6,7 @@ from fastapi import HTTPException
 from app.models.object_types import ObjectType
 from app.schemas.object_types import ObjectTypeCreate, ObjectTypeUpdate
 from app.storage import database
+from app.services.catalog_schemas import effective_schema
 from app.services.references import check_catalog_removal, check_reference_schema
 from app.services.validation import validate_record_data
 
@@ -33,18 +35,42 @@ def create_object_type(data: ObjectTypeCreate) -> ObjectType:
     check_name(data.name)
     check_reference_schema(data.instance_schema)
     check_parent(data.parent_id)
-    return database.save_object_type(ObjectType(uuid4(), data.name, data.instance_schema, data.parent_id))
+    if data.inherit_parent_schema and data.parent_id is None:
+        raise HTTPException(422, "Выберите родительский каталог для наследования схемы.")
+    return database.save_object_type(
+        ObjectType(uuid4(), data.name, data.instance_schema, data.parent_id, data.inherit_parent_schema)
+    )
+
+
+def validate_inherited_records(catalog_id, schema):
+    children = {}
+    for catalog in database.list_object_types():
+        if catalog.inherit_parent_schema:
+            children.setdefault(catalog.parent_id, []).append(catalog.id)
+
+    pending = [catalog_id]
+    while pending:
+        current = pending.pop()
+        for record in database.list_records(current):
+            validate_record_data(record.data, schema, 409, record_id=record.id)
+        pending.extend(children.get(current, ()))
 
 
 def update_object_type(object_type_id: UUID, data: ObjectTypeUpdate) -> ObjectType:
     object_type = get_object_type(object_type_id)
     changes = data.model_dump(exclude_unset=True)
     check_name(changes.get("name", object_type.name), object_type_id)
-    check_parent(changes.get("parent_id", object_type.parent_id), object_type_id)
+    parent_id = changes.get("parent_id", object_type.parent_id)
+    inherits = changes.get("inherit_parent_schema", object_type.inherit_parent_schema)
+    check_parent(parent_id, object_type_id)
+    if inherits and parent_id is None:
+        raise HTTPException(422, "Выберите родительский каталог для наследования схемы.")
+    own_schema = changes.get("instance_schema", object_type.instance_schema)
     if "instance_schema" in changes:
-        check_reference_schema(data.instance_schema)
-        for record in database.list_records(object_type_id):
-            validate_record_data(record.data, data.instance_schema, 409, record_id=record.id)
+        check_reference_schema(own_schema)
+    schema = effective_schema(get_object_type(parent_id)) if inherits else own_schema
+    if dumps(schema, sort_keys=True) != dumps(effective_schema(object_type), sort_keys=True):
+        validate_inherited_records(object_type_id, schema)
     for field, value in changes.items():
         setattr(object_type, field, value)
     return database.save_object_type(object_type)

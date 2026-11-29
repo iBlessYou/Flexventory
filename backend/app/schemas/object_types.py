@@ -11,6 +11,7 @@ class ObjectTypeCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     instance_schema: dict[str, Any]
     parent_id: UUID | None = None
+    inherit_parent_schema: bool = False
 
     @field_validator("name", mode="before")
     @classmethod
@@ -44,3 +45,4 @@ class ObjectTypeUpdate(ObjectTypeCreate):
 
 class ObjectTypeResponse(ObjectTypeCreate):
     id: UUID
+    effective_schema: dict[str, Any]

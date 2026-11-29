@@ -9,9 +9,26 @@ if (schemaEditor) {
     schemaEditor.style.height = "auto";
     schemaEditor.style.height = `${schemaEditor.scrollHeight + 2}px`;
   };
+  const parent = form.elements.parent_id;
+  const inherits = form.elements.inherit_parent_schema;
+  const schemas = JSON.parse(document.querySelector("#schemas").textContent);
+  const hint = document.querySelector("#inherited-schema-hint");
+  let ownSchema = schemaEditor.value;
+
+  const updateSchema = () => {
+    if (!schemaEditor.readOnly) ownSchema = schemaEditor.value;
+    if (!parent.value) inherits.checked = false;
+    inherits.disabled = !parent.value;
+    schemaEditor.readOnly = inherits.checked;
+    hint.hidden = !inherits.checked;
+    schemaEditor.value = inherits.checked ? JSON.stringify(schemas[parent.value], null, 2) : ownSchema;
+    resize();
+  };
+  inherits.addEventListener("change", updateSchema);
+  parent.addEventListener("change", updateSchema);
   schemaEditor.addEventListener("input", resize);
   window.addEventListener("resize", resize);
-  resize();
+  updateSchema();
 }
 
 const picker = document.querySelector("[data-column-scope]");
@@ -204,11 +221,16 @@ if (form) form.addEventListener("submit", async event => {
   try {
     const name = form.elements.name.value;
     const isType = form.dataset.kind === "type";
-    const payload = isType
-      ? {name, parent_id: form.elements.parent_id.value || null, instance_schema: JSON.parse(form.elements.instance_schema.value)}
-      : {name, object_type_id: form.elements.object_type_id.value, data: readData()};
-    const base = `/api/v1/${isType ? "object-types" : "records"}`;
     const id = form.dataset.id;
+    const payload = isType
+      ? {name, parent_id: form.elements.parent_id.value || null, inherit_parent_schema: form.elements.inherit_parent_schema.checked}
+      : {name, object_type_id: form.elements.object_type_id.value, data: readData()};
+    if (isType && !payload.inherit_parent_schema) {
+      payload.instance_schema = JSON.parse(form.elements.instance_schema.value);
+    } else if (isType && !id) {
+      payload.instance_schema = {type: "object", properties: {}, additionalProperties: false};
+    }
+    const base = `/api/v1/${isType ? "object-types" : "records"}`;
     const result = await request(id ? `${base}/${id}` : base, id ? "PATCH" : "POST", payload);
     location.href = isType ? `/?object_type_id=${result.id}` : `/records/${result.id}`;
   } catch (error) { showError(form, error); }

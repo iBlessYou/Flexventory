@@ -5,6 +5,7 @@ from fastapi import APIRouter, Request
 from fastapi.templating import Jinja2Templates
 
 from app.services import object_types, records
+from app.services.catalog_schemas import effective_schema
 from app.storage import database
 from app.web.inventory import field_title, inventory_columns, record_values, reference_options
 
@@ -15,6 +16,8 @@ router = APIRouter(include_in_schema=False)
 
 
 def page(request: Request, template: str, **context):
+    if template in {"record_form.html", "object_type_form.html"}:
+        context["schemas"] = {str(catalog.id): effective_schema(catalog) for catalog in context["types"]}
     context["forms_version"] = (frontend / "js" / "forms.js").stat().st_mtime_ns
     return templates.TemplateResponse(request=request, name=template, context=context)
 

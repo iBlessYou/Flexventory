@@ -15,7 +15,7 @@
   </form>
   <script type="application/json" id="reference-options">{{ options | tojson }}</script>
   <script type="application/json" id="record-data">{{ (item.data if item else {}) | tojson }}</script>
-  <script type="application/json" id="schemas">{ {% for type in types %}{{ type.id|string|tojson }}: {{ type.instance_schema|tojson }}{% if not loop.last %},{% endif %}{% endfor %} }</script>
+  <script type="application/json" id="schemas">{{ schemas | tojson }}</script>
   {% else %}<div class="panel empty"><p>Сначала создайте каталог со схемой.</p><a class="button" href="/types/new">Создать каталог</a></div>{% endif %}
 </section>
 {% endblock %}
