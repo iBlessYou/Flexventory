@@ -1,15 +1,20 @@
+from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 from app.db.session import current_session
-from app.models.users import User
+from app.models.users import User, UserSession
 from app.models.object_types import ObjectType
 from app.models.records import Record
 
 
 def find_user(username: str) -> User | None:
     return current_session.get().scalar(select(User).where(User.username_key == username.casefold()))
+
+
+def list_users() -> list[User]:
+    return list(current_session.get().scalars(select(User).order_by(User.username_key)))
 
 
 def get_user(user_id: UUID) -> User | None:
@@ -21,6 +26,26 @@ def save_user(user: User) -> User:
     current_session.get().add(user)
     current_session.get().flush()
     return user
+
+
+def save_session(session: UserSession):
+    current_session.get().add(session)
+
+
+def get_session(token_hash: str) -> UserSession | None:
+    return current_session.get().get(UserSession, token_hash)
+
+
+def delete_session(token_hash: str):
+    current_session.get().execute(delete(UserSession).where(UserSession.token_hash == token_hash))
+
+
+def delete_user_sessions(user_id: UUID):
+    current_session.get().execute(delete(UserSession).where(UserSession.user_id == user_id))
+
+
+def delete_expired_sessions(now: datetime):
+    current_session.get().execute(delete(UserSession).where(UserSession.expires_at <= now))
 
 
 def list_object_types() -> list[ObjectType]:

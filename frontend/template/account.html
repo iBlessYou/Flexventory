@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Мой профиль{% endblock %}
+{% block content %}
+<section class="editor">
+  <h1>Мой профиль</h1>
+  <div class="panel form">
+    <dl class="properties"><div><dt>Имя пользователя</dt><dd>{{ user.username }}</dd></div><div><dt>Роль</dt><dd>{{ user.role.value }}</dd></div></dl>
+    <form class="account-form" method="post" data-auth-action="/api/v1/users/me/password" data-method="PATCH" data-redirect="/login">
+      <h2>Сменить пароль</h2>
+      <label>Текущий пароль<input type="password" name="current_password" autocomplete="current-password" required></label>
+      <label>Новый пароль<input type="password" name="password" autocomplete="new-password" minlength="8" maxlength="128" required></label>
+      <p class="muted">После смены пароля потребуется войти заново.</p>
+      <p class="error" role="alert" hidden></p>
+      <div class="actions"><button type="submit">Сменить пароль</button></div>
+    </form>
+  </div>
+</section>
+{% endblock %}

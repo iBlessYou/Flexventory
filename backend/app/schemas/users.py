@@ -28,7 +28,24 @@ class UserRoleUpdate(BaseModel):
     role: UserRole
 
 
+class UserCreate(UserCredentials):
+    role: UserRole = UserRole.viewer
+
+
+class UserStatusUpdate(BaseModel):
+    is_active: bool
+
+
+class UserPasswordUpdate(BaseModel):
+    password: str = Field(min_length=8, max_length=128)
+
+
+class OwnPasswordUpdate(UserPasswordUpdate):
+    current_password: str
+
+
 class UserResponse(BaseModel):
     id: UUID
     username: str
     role: UserRole
+    is_active: bool

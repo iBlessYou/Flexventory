@@ -1,4 +1,6 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
+
+from app.api.dependencies import inventory_access
 
 from app.api.routes.records import router as records_router
 
@@ -11,6 +13,6 @@ api_router = APIRouter(prefix="/api/v1")
 api_router.include_router(health_router)
 api_router.include_router(users_router)
 
-api_router.include_router(object_types_router)
+api_router.include_router(object_types_router, dependencies=[Depends(inventory_access)])
 
-api_router.include_router(records_router)
+api_router.include_router(records_router, dependencies=[Depends(inventory_access)])

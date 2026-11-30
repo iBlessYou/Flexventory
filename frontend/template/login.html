@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Вход{% endblock %}
+{% block content %}
+<section class="editor">
+  <h1>Вход</h1>
+  <form class="panel form" method="post" data-auth-action="/api/v1/users/signin" data-redirect="/">
+    <label>Имя пользователя<input name="username" autocomplete="username" required></label>
+    <label>Пароль<input type="password" name="password" autocomplete="current-password" required></label>
+    <p class="error" role="alert" hidden></p>
+    <div class="actions"><button type="submit">Войти</button></div>
+  </form>
+</section>
+{% endblock %}

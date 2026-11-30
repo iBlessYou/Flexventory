@@ -64,23 +64,23 @@ if (form?.dataset.kind === "record") {
   let jsonMode = false;
   let readers = [];
 
-  function input(schema, value, required, target) {
+  function input(schema, value, required, target, nullable = false) {
     const label = document.createElement("label");
     const choices = target ? options[target] || [] : null;
     const control = document.createElement(choices || schema.enum || schema.type === "boolean" ? "select" : "input");
     label.textContent = schema.title || "Значение";
     if (required) label.append(" *");
     if (control.tagName === "SELECT") {
-      control.add(new Option("Выберите значение", ""));
+      control.add(new Option(nullable ? "Не установлено" : "Выберите значение", nullable ? "null" : ""));
       for (const [id, name] of choices || []) control.add(new Option(name, JSON.stringify(id)));
       for (const option of choices ? [] : schema.enum || [true, false]) {
         control.add(new Option(typeof option === "boolean" ? option ? "Да" : "Нет" : String(option), JSON.stringify(option)));
       }
       const selected = JSON.stringify(value);
-      if (choices && value !== undefined && !choices.some(([id]) => id === value)) {
+      if (choices && value != null && !choices.some(([id]) => id === value)) {
         control.add(new Option("Текущая ссылка недоступна", selected));
       }
-      control.value = selected ?? "";
+      control.value = selected ?? (nullable ? "null" : "");
     } else {
       control.type = ["integer", "number"].includes(schema.type) ? "number" : "text";
       if (control.type === "number") control.step = schema.type === "integer" ? "1" : "any";
@@ -101,7 +101,8 @@ if (form?.dataset.kind === "record") {
   }
 
   function simple(schema) {
-    return schema && ["string", "integer", "number", "boolean"].includes(schema.type)
+    return schema && (["string", "integer", "number", "boolean"].includes(schema.type)
+      || schema["x-reference"] && Array.isArray(schema.type) && schema.type.includes("string") && schema.type.includes("null"))
       && !["$ref", "allOf", "anyOf", "oneOf", "if", "const"].some(key => key in schema);
   }
 
@@ -112,7 +113,8 @@ if (form?.dataset.kind === "record") {
     fields.replaceChildren();
     const supported = Object.keys(data).every(key => key in properties)
       && !["$ref", "allOf", "anyOf", "oneOf", "if", "patternProperties"].some(key => key in schema)
-      && Object.values(properties).every(field => simple(field) || field.type === "array" && simple(field.items));
+      && Object.values(properties).every(field => simple(field) || field?.type === "array"
+        && !field.prefixItems && simple(field.items));
     jsonMode = !supported;
     fields.hidden = jsonMode;
     rawLabel.hidden = !jsonMode;
@@ -129,29 +131,60 @@ if (form?.dataset.kind === "record") {
         const legend = document.createElement("legend");
         legend.textContent = (property.title || key) + (required ? " *" : "");
         const rows = document.createElement("div");
+        const minimum = property.minItems ?? 0;
+        const maximum = property.maxItems ?? Infinity;
+        const fixed = minimum === maximum;
+        const target = property.items["x-reference"]?.object_type_id;
+        const allowsNull = target && Array.isArray(property.items.type) && property.items.type.includes("null");
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "secondary";
+        button.textContent = "+ Добавить позицию";
         let entries = [];
+
+        function refresh() {
+          button.disabled = entries.length >= maximum;
+          entries.forEach(({field, remove}, index) => {
+            field.label.firstChild.textContent = `${property.items.title || "Позиция"} ${index + 1}`;
+            field.control.required = !allowsNull && (!target || index < minimum);
+            remove.disabled = entries.length <= minimum;
+          });
+        }
+
         function add(value) {
-          const field = input(property.items, value, true);
+          const nullable = Boolean(allowsNull && (fixed || value === null));
+          const field = input(property.items, value, false, target, nullable);
           const row = document.createElement("div");
           row.className = "array-row";
           const remove = document.createElement("button");
           remove.type = "button";
           remove.className = "secondary";
           remove.textContent = "Убрать";
-          remove.onclick = () => { entries = entries.filter(entry => entry !== field); row.remove(); };
-          entries.push(field);
-          row.append(field.label, remove);
+          const entry = {field, remove};
+          remove.onclick = () => {
+            entries = entries.filter(item => item !== entry);
+            row.remove();
+            refresh();
+          };
+          entries.push(entry);
+          row.append(field.label);
+          if (!fixed) row.append(remove);
           rows.append(row);
+          refresh();
         }
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "secondary";
-        button.textContent = "Добавить значение";
+
         button.onclick = () => add(undefined);
-        group.append(legend, rows, button);
+        group.append(legend, rows);
+        if (!fixed) group.append(button);
         for (const item of value || []) add(item);
+        const initialCount = Math.max(minimum, target && !fixed && maximum > 0 && value === undefined ? 1 : 0);
+        while (entries.length < initialCount) add(undefined);
+        refresh();
         fields.append(group);
-        readers.push([key, () => entries.length || required || value !== undefined ? entries.map(entry => entry.read()) : undefined]);
+        readers.push([key, () => {
+          const values = entries.map(({field}) => field.read()).filter(value => value !== undefined);
+          return values.length || required || value !== undefined ? values : undefined;
+        }]);
       } else {
         const field = input({...property, title: property.title || key}, value, required, property["x-reference"]?.object_type_id);
         fields.append(field.label);
@@ -247,4 +280,30 @@ for (const button of document.querySelectorAll("[data-delete]")) {
     } catch (error) { showError(button.closest(".panel"), error); }
     finally { button.disabled = false; }
   };
+}
+
+
+for (const accountForm of document.querySelectorAll("form[data-auth-action]")) {
+  accountForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    const button = event.submitter;
+    if (button) button.disabled = true;
+    const success = accountForm.querySelector("[data-success]");
+    if (success) success.hidden = true;
+    accountForm.querySelector(".error").hidden = true;
+    try {
+      const data = Object.fromEntries(new FormData(accountForm));
+      if ("is_active" in data) data.is_active = data.is_active === "true";
+      await request(accountForm.dataset.authAction, accountForm.dataset.method || "POST", data);
+      if (accountForm.dataset.redirect) location.assign(accountForm.dataset.redirect);
+      else if (success) {
+        accountForm.reset();
+        success.hidden = false;
+      } else location.reload();
+    } catch (error) {
+      showError(accountForm, error);
+    } finally {
+      if (button) button.disabled = false;
+    }
+  });
 }

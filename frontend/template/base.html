@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Реестр{% endblock %} · Flexventory</title>
-  <link rel="stylesheet" href="/static/css/styles.css">
+  <link rel="stylesheet" href="/static/css/styles.css?v={{ styles_version }}">
   <script type="module" src="/static/js/forms.js?v={{ forms_version }}"></script>
 </head>
 <body>
-  <header><a class="brand" href="/">Flexventory</a><a class="swagger-link" href="/docs" target="_blank" rel="noopener">API / Swagger</a></header>
+  <header><a class="brand" href="/">Flexventory</a>{% if user %}<nav><a href="/account">Мой профиль</a>{% if user.role.value == 'admin' %}<a href="/users">Пользователи</a>{% endif %}<form method="post" data-auth-action="/api/v1/users/logout" data-redirect="/login"><button type="submit" class="logout-link">Выйти</button><p class="error" role="alert" hidden></p></form></nav>{% endif %}<a class="swagger-link" href="/docs" target="_blank" rel="noopener">API / Swagger</a></header>
   <main>{% block content %}{% endblock %}</main>
 </body>
 </html>

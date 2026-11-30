@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Пользователи{% endblock %}
+{% macro roles_select(current) %}
+  <select name="role">{% for role in roles %}<option value="{{ role.value }}" {% if role == current %}selected{% endif %}>{{ role.value }}</option>{% endfor %}</select>
+{% endmacro %}
+{% block content %}
+<section class="editor">
+  <h1>Пользователи</h1>
+  <form class="panel form" method="post" data-auth-action="/api/v1/users/signup">
+    <h2>Создать пользователя</h2>
+    <label>Имя пользователя<input name="username" autocomplete="off" minlength="3" maxlength="50" required></label>
+    <label>Пароль<input type="password" name="password" autocomplete="new-password" minlength="8" maxlength="128" required></label>
+    <label>Роль{{ roles_select(none) }}</label>
+    <p class="error" role="alert" hidden></p>
+    <div class="actions"><button type="submit">Создать пользователя</button></div>
+  </form>
+  <h2 class="accounts-heading">Учётные записи</h2>
+  {% for account in accounts %}
+  <details class="panel account">
+    <summary>{{ account.username }} · {{ account.role.value }} · {{ 'Активен' if account.is_active else 'Отключён' }}{% if account.id == user.id %} · Вы{% endif %}</summary>
+    <div class="account-body">
+      {% if account.id == user.id %}
+      <a href="/account">Мой профиль</a>
+      {% else %}
+      <form class="account-form" method="post" data-auth-action="/api/v1/users/{{ account.id }}/role" data-method="PATCH">
+        <label>Роль{{ roles_select(account.role) }}</label>
+        <p class="error" role="alert" hidden></p>
+        <div class="actions"><button type="submit">Сохранить роль</button></div>
+      </form>
+      <form class="account-form" method="post" data-auth-action="/api/v1/users/{{ account.id }}/status" data-method="PATCH">
+        <input type="hidden" name="is_active" value="{{ 'false' if account.is_active else 'true' }}">
+        <p class="error" role="alert" hidden></p>
+        <div class="actions"><button type="submit" class="secondary">{{ 'Отключить' if account.is_active else 'Включить' }}</button></div>
+      </form>
+      <form class="account-form" method="post" data-auth-action="/api/v1/users/{{ account.id }}/password" data-method="PATCH">
+        <label>Новый пароль<input type="password" name="password" autocomplete="new-password" minlength="8" maxlength="128" required></label>
+        <p class="error" role="alert" hidden></p>
+        <p data-success role="status" hidden>Пароль изменён.</p>
+        <div class="actions"><button type="submit" class="secondary">Установить пароль</button></div>
+      </form>
+      {% endif %}
+    </div>
+  </details>
+  {% endfor %}
+</section>
+{% endblock %}

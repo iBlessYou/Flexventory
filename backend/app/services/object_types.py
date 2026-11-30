@@ -48,12 +48,16 @@ def validate_inherited_records(catalog_id, schema):
         if catalog.inherit_parent_schema:
             children.setdefault(catalog.parent_id, []).append(catalog.id)
 
+    affected = {}
     pending = [catalog_id]
     while pending:
         current = pending.pop()
-        for record in database.list_records(current):
-            validate_record_data(record.data, schema, 409, record_id=record.id)
+        affected[current] = schema
         pending.extend(children.get(current, ()))
+
+    for current in affected:
+        for record in database.list_records(current):
+            validate_record_data(record.data, schema, 409, record_id=record.id, schema_overrides=affected)
 
 
 def update_object_type(object_type_id: UUID, data: ObjectTypeUpdate) -> ObjectType:

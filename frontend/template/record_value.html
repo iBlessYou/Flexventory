@@ -1,6 +1,8 @@
 {% macro value(cell) %}
 {% set content, link, source = cell %}
-{% if link %}<a href="/records/{{ link }}">{{ content }}</a>
+{% if link and link is sequence and link is not string %}
+<ul class="reference-list">{% for title, id in link %}<li>{% if id %}<a href="/records/{{ id }}">{{ title }}</a>{% else %}{{ title }}{% endif %}</li>{% endfor %}</ul>
+{% elif link %}<a href="/records/{{ link }}">{{ content }}</a>
 {% elif content is mapping or (content is sequence and content is not string) %}<pre>{{ content | tojson(indent=2) }}</pre>
 {% elif content is sameas true %}Да
 {% elif content is sameas false %}Нет
